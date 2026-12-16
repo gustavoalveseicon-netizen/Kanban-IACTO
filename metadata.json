@@ -1,0 +1,6 @@
+{
+  "name": "Kanban Iacto",
+  "description": "Gerenciador avançado de entregas de projetos em Kanban com gráficos de produtividade em tempo real, relatórios detalhados e autenticação Google.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

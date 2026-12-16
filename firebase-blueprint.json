@@ -1,0 +1,345 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile synchronized from Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Firebase Auth UID matching document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified user email address (PII, owner-only)."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Google profile avatar URL."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile sync."
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Kanban Iacto project workspace with WIP limits and task counter.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Project display name."
+        },
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 8,
+          "pattern": "^[A-Z0-9]+$",
+          "description": "Short uppercase project key prefix (e.g., IAC)."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Project scope description."
+        },
+        "taskCounter": {
+          "type": "number",
+          "description": "Monotonic counter for generating human-readable delivery IDs."
+        },
+        "wipLimits": {
+          "type": "object",
+          "description": "Configured WIP limits per Kanban column.",
+          "properties": {
+            "backlog": { "type": "number" },
+            "ready": { "type": "number" },
+            "inProgress": { "type": "number" },
+            "blocked": { "type": "number" },
+            "inReview": { "type": "number" },
+            "done": { "type": "number" }
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification server timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "code",
+        "description",
+        "taskCounter",
+        "wipLimits",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Project delivery card tracked across the 6 Kanban stages.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Parent project document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Owner Firebase Auth UID."
+        },
+        "code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9]+-[0-9]+$",
+          "description": "Delivery identifier (e.g., IAC-101)."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Delivery title."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Technical specifications and acceptance criteria."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["backlog", "ready", "in-progress", "blocked", "in-review", "done"],
+          "description": "Current Kanban column stage."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["critical", "high", "medium", "low"],
+          "description": "Delivery priority level."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["feature", "bug", "infra", "design", "compliance"],
+          "description": "Delivery workstream category."
+        },
+        "points": {
+          "type": "number",
+          "description": "Story points complexity (1 to 21)."
+        },
+        "estimatedHours": {
+          "type": "number",
+          "description": "Estimated engineering hours (0 to 500)."
+        },
+        "loggedHours": {
+          "type": "number",
+          "description": "Actual hours logged (0 to 1000)."
+        },
+        "assigneeName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Responsible team member name."
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$",
+          "description": "Target delivery date (YYYY-MM-DD)."
+        },
+        "startedDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$",
+          "description": "Date work started (YYYY-MM-DD)."
+        },
+        "completedDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$",
+          "description": "Date work completed (YYYY-MM-DD)."
+        },
+        "blockedReason": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Blocking impediment explanation when in Blocked stage."
+        },
+        "order": {
+          "type": "number",
+          "description": "Column ordering weight."
+        },
+        "isArchived": {
+          "type": "boolean",
+          "description": "Terminal archive lock flag."
+        },
+        "subtasks": {
+          "type": "array",
+          "description": "Bounded checklist of up to 20 subtasks."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": [
+        "projectId",
+        "ownerId",
+        "code",
+        "title",
+        "description",
+        "status",
+        "priority",
+        "category",
+        "points",
+        "estimatedHours",
+        "loggedHours",
+        "assigneeName",
+        "dueDate",
+        "startedDate",
+        "completedDate",
+        "blockedReason",
+        "order",
+        "isArchived",
+        "subtasks",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StageEvent": {
+      "title": "StageEvent",
+      "description": "Immutable transition audit event used for real-time flow analytics.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Parent project document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Owner Firebase Auth UID."
+        },
+        "taskId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Referenced task ID."
+        },
+        "taskCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9]+-[0-9]+$",
+          "description": "Delivery code snapshot."
+        },
+        "taskTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Delivery title snapshot."
+        },
+        "fromStatus": {
+          "type": "string",
+          "enum": ["none", "backlog", "ready", "in-progress", "blocked", "in-review", "done"],
+          "description": "Origin Kanban column."
+        },
+        "toStatus": {
+          "type": "string",
+          "enum": ["backlog", "ready", "in-progress", "blocked", "in-review", "done"],
+          "description": "Destination Kanban column."
+        },
+        "points": {
+          "type": "number",
+          "description": "Story points snapshot."
+        },
+        "eventDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Logical event date (YYYY-MM-DD) for daily aggregation."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Transition note or blocker context."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of transition."
+        }
+      },
+      "required": [
+        "projectId",
+        "ownerId",
+        "taskId",
+        "taskCode",
+        "taskTitle",
+        "fromStatus",
+        "toStatus",
+        "points",
+        "eventDate",
+        "note",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents keyed by Firebase Auth UID."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Project workspaces owned by authenticated users."
+    },
+    "/projects/{projectId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Kanban delivery tasks scoped to a parent project."
+    },
+    "/projects/{projectId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/StageEvent" },
+      "description": "Append-only Kanban stage transition log scoped to a parent project."
+    }
+  }
+}

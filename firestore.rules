@@ -1,0 +1,324 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() <= 10 && val.matches('^(|\\d{4}-\\d{2}-\\d{2})$');
+    }
+
+    function isValidRequiredDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && data.photoURL is string
+        && data.photoURL.size() <= 500
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidWipLimits(limits) {
+      return limits is map
+        && limits.keys().hasAll(['backlog', 'ready', 'inProgress', 'blocked', 'inReview', 'done'])
+        && limits.keys().hasOnly(['backlog', 'ready', 'inProgress', 'blocked', 'inReview', 'done'])
+        && limits.backlog is int && limits.backlog >= 0 && limits.backlog <= 500
+        && limits.ready is int && limits.ready >= 0 && limits.ready <= 500
+        && limits.inProgress is int && limits.inProgress >= 0 && limits.inProgress <= 500
+        && limits.blocked is int && limits.blocked >= 0 && limits.blocked <= 500
+        && limits.inReview is int && limits.inReview >= 0 && limits.inReview <= 500
+        && limits.done is int && limits.done >= 0 && limits.done <= 500;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'code', 'description', 'taskCounter', 'wipLimits', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'code', 'description', 'taskCounter', 'wipLimits', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.code is string
+        && data.code.size() >= 2
+        && data.code.size() <= 8
+        && data.code.matches('^[A-Z0-9]+$')
+        && data.description is string
+        && data.description.size() <= 400
+        && data.taskCounter is int
+        && data.taskCounter >= 0
+        && data.taskCounter <= 100000
+        && isValidWipLimits(data.wipLimits)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubtaskList(subtasks) {
+      return subtasks is list
+        && subtasks.size() <= 20
+        && (
+          subtasks.size() == 0 || (
+            subtasks[0] is map
+            && subtasks[0].keys().hasAll(['id', 'title', 'done'])
+            && subtasks[0].keys().hasOnly(['id', 'title', 'done'])
+            && isValidId(subtasks[0].id)
+            && subtasks[0].title is string
+            && subtasks[0].title.size() >= 1
+            && subtasks[0].title.size() <= 140
+            && subtasks[0].done is bool
+          )
+        );
+    }
+
+    function isValidTaskStatus(status) {
+      return status in ['backlog', 'ready', 'in-progress', 'blocked', 'in-review', 'done'];
+    }
+
+    function isValidTask(data, projectId) {
+      return data.keys().hasAll([
+          'projectId', 'ownerId', 'code', 'title', 'description', 'status',
+          'priority', 'category', 'points', 'estimatedHours', 'loggedHours',
+          'assigneeName', 'dueDate', 'startedDate', 'completedDate',
+          'blockedReason', 'order', 'isArchived', 'subtasks', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'projectId', 'ownerId', 'code', 'title', 'description', 'status',
+          'priority', 'category', 'points', 'estimatedHours', 'loggedHours',
+          'assigneeName', 'dueDate', 'startedDate', 'completedDate',
+          'blockedReason', 'order', 'isArchived', 'subtasks', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.projectId)
+        && data.projectId == projectId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.code is string
+        && data.code.size() >= 3
+        && data.code.size() <= 20
+        && data.code.matches('^[A-Z0-9]+-[0-9]+$')
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 140
+        && data.description is string
+        && data.description.size() <= 2000
+        && isValidTaskStatus(data.status)
+        && data.priority in ['critical', 'high', 'medium', 'low']
+        && data.category in ['feature', 'bug', 'infra', 'design', 'compliance']
+        && data.points is int
+        && data.points >= 1
+        && data.points <= 21
+        && data.estimatedHours is number
+        && data.estimatedHours >= 0
+        && data.estimatedHours <= 500
+        && data.loggedHours is number
+        && data.loggedHours >= 0
+        && data.loggedHours <= 1000
+        && data.assigneeName is string
+        && data.assigneeName.size() <= 80
+        && isValidDateString(data.dueDate)
+        && isValidDateString(data.startedDate)
+        && isValidDateString(data.completedDate)
+        && data.blockedReason is string
+        && data.blockedReason.size() <= 300
+        && data.order is number
+        && data.order >= 0
+        && data.order <= 1000000
+        && data.isArchived is bool
+        && isValidSubtaskList(data.subtasks)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStageEvent(data, projectId) {
+      return data.keys().hasAll([
+          'projectId', 'ownerId', 'taskId', 'taskCode', 'taskTitle',
+          'fromStatus', 'toStatus', 'points', 'eventDate', 'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'projectId', 'ownerId', 'taskId', 'taskCode', 'taskTitle',
+          'fromStatus', 'toStatus', 'points', 'eventDate', 'note', 'createdAt'
+        ])
+        && isValidId(data.projectId)
+        && data.projectId == projectId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.taskId)
+        && data.taskCode is string
+        && data.taskCode.size() >= 3
+        && data.taskCode.size() <= 20
+        && data.taskCode.matches('^[A-Z0-9]+-[0-9]+$')
+        && data.taskTitle is string
+        && data.taskTitle.size() >= 1
+        && data.taskTitle.size() <= 140
+        && data.fromStatus in ['none', 'backlog', 'ready', 'in-progress', 'blocked', 'in-review', 'done']
+        && isValidTaskStatus(data.toStatus)
+        && data.points is int
+        && data.points >= 1
+        && data.points <= 21
+        && isValidRequiredDateString(data.eventDate)
+        && data.note is string
+        && data.note.size() <= 300
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isProjectOwner(projectId) {
+      return isVerified()
+        && exists(/databases/$(database)/documents/projects/$(projectId))
+        && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+    }
+
+    // 4. Collection Rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId);
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isVerified() && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(projectId)
+        && isVerified()
+        && isValidProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId)
+        && isVerified()
+        && isValidProject(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Edit project metadata & WIP limits
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'description', 'wipLimits', 'updatedAt'])
+          ||
+          // Action: Increment task counter atomically when creating a task
+          incoming().diff(existing()).affectedKeys().hasOnly(['taskCounter', 'updatedAt'])
+        );
+      allow delete: if isValidId(projectId) && isVerified() && existing().ownerId == request.auth.uid;
+
+      match /tasks/{taskId} {
+        allow get: if isValidId(projectId)
+          && isValidId(taskId)
+          && isProjectOwner(projectId)
+          && existing().ownerId == request.auth.uid;
+        allow list: if isValidId(projectId)
+          && isVerified()
+          && existing().ownerId == request.auth.uid
+          && isProjectOwner(projectId);
+        allow create: if isValidId(projectId)
+          && isValidId(taskId)
+          && isVerified()
+          && isValidTask(incoming(), projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && incoming().isArchived == false
+          && isProjectOwner(projectId);
+        allow update: if isValidId(projectId)
+          && isValidId(taskId)
+          && isVerified()
+          && isValidTask(incoming(), projectId)
+          && !existing().isArchived
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().code == existing().code
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isProjectOwner(projectId)
+          && (
+            // Action: Move column / reorder
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'order', 'startedDate', 'completedDate', 'blockedReason', 'updatedAt'])
+            ||
+            // Action: Full delivery details edit
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'status', 'priority', 'category', 'points',
+              'estimatedHours', 'loggedHours', 'assigneeName', 'dueDate',
+              'startedDate', 'completedDate', 'blockedReason', 'order', 'subtasks', 'updatedAt'
+            ])
+            ||
+            // Action: Toggle subtasks / log hours quickly
+            incoming().diff(existing()).affectedKeys().hasOnly(['subtasks', 'loggedHours', 'updatedAt'])
+            ||
+            // Action: Terminal archive lock
+            (incoming().isArchived == true && incoming().diff(existing()).affectedKeys().hasOnly(['isArchived', 'updatedAt']))
+          );
+        allow delete: if isValidId(projectId)
+          && isValidId(taskId)
+          && isProjectOwner(projectId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      match /events/{eventId} {
+        allow get: if isValidId(projectId)
+          && isValidId(eventId)
+          && isProjectOwner(projectId)
+          && existing().ownerId == request.auth.uid;
+        allow list: if isValidId(projectId)
+          && isVerified()
+          && existing().ownerId == request.auth.uid
+          && isProjectOwner(projectId);
+        allow create: if isValidId(projectId)
+          && isValidId(eventId)
+          && isVerified()
+          && isValidStageEvent(incoming(), projectId)
+          && isProjectOwner(projectId)
+          && existsAfter(/databases/$(database)/documents/projects/$(projectId)/tasks/$(incoming().taskId));
+        allow update: if false;
+        allow delete: if isValidId(projectId)
+          && isValidId(eventId)
+          && isProjectOwner(projectId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
